@@ -6,7 +6,9 @@ Tests inject an ``httpx.MockTransport`` to short-circuit the network.
 
 from __future__ import annotations
 
+import logging
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -16,9 +18,14 @@ from app.domain.entities import Article
 from app.domain.references import is_ref_marker, remove_comments, strip_references
 from app.domain.values import ArticleTitle
 
+logger = logging.getLogger(__name__)
+
 _WIKILINK_RE = re.compile(r"\[\[(?!File:|Category:)([^#|\]]+)(?:#[^|\]]*)?(?:\|[^\]]+)?\]\]")
 
 DEFAULT_USER_AGENT = "ai-wiki-translator/0.1 (https://github.com/z3tz3r0/ai-wiki-translator)"
+
+# MediaWiki accepts at most 50 titles per query from clients without bot rights.
+_TITLES_PER_QUERY = 50
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,39 @@ class WikipediaHttpReader:
             ll_title = entry.get("title")
             if isinstance(ll_lang, str) and isinstance(ll_title, str):
                 result[ll_lang] = ll_title
+        return result
+
+    async def fetch_link_titles(
+        self, titles: Sequence[str], source_lang: str, target_lang: str
+    ) -> dict[str, str]:
+        """Map each title to its ``target_lang`` article title through langlinks.
+
+        Follows MediaWiki title normalization (``latvia`` -> ``Latvia``) and
+        redirects. Titles without a ``target_lang`` article are left out. A
+        failed batch is logged and skipped: its links fall back to machine
+        translation instead of aborting a long translation run.
+        """
+        result: dict[str, str] = {}
+        if not titles:
+            return result
+        async with self._client(source_lang) as client:
+            for start in range(0, len(titles), _TITLES_PER_QUERY):
+                batch = list(titles[start : start + _TITLES_PER_QUERY])
+                try:
+                    response = await client.get(
+                        "/w/api.php", params=_langlink_query(batch, target_lang)
+                    )
+                    response.raise_for_status()
+                    payload = response.json()
+                except (httpx.HTTPError, ValueError) as exc:
+                    logger.warning(
+                        "link title lookup failed for titles %d-%d · %s",
+                        start + 1,
+                        start + len(batch),
+                        exc,
+                    )
+                    continue
+                result.update(_map_link_titles(batch, payload))
         return result
 
     async def _get_parse(self, title: str, lang: str, *, prop: str) -> dict[str, Any] | None:
@@ -118,3 +158,61 @@ def _extract_wikilinks(wikitext: str) -> tuple[str, ...]:
         seen.add(target)
         out.append(target)
     return tuple(out)
+
+
+def _langlink_query(titles: list[str], target_lang: str) -> dict[str, str]:
+    return {
+        "action": "query",
+        "prop": "langlinks",
+        "lllang": target_lang,
+        "lllimit": "max",
+        "titles": "|".join(titles),
+        "redirects": "1",
+        "format": "json",
+        "formatversion": "2",
+    }
+
+
+def _from_to(raw: Any) -> dict[str, str]:
+    """``[{"from": a, "to": b}, ...]`` (normalized, redirects) as a dict."""
+    if not isinstance(raw, list):
+        return {}
+    return {
+        entry["from"]: entry["to"]
+        for entry in raw
+        if isinstance(entry, dict)
+        and isinstance(entry.get("from"), str)
+        and isinstance(entry.get("to"), str)
+    }
+
+
+def _page_langlink(page: Any) -> tuple[str, str] | None:
+    """``(page title, linked title)`` for a page that has a langlink."""
+    if not isinstance(page, dict):
+        return None
+    title, links = page.get("title"), page.get("langlinks")
+    if not isinstance(title, str) or not isinstance(links, list) or not links:
+        return None
+    first = links[0]
+    linked = first.get("title") if isinstance(first, dict) else None
+    return (title, linked) if isinstance(linked, str) and linked else None
+
+
+def _map_link_titles(batch: list[str], payload: Any) -> dict[str, str]:
+    """Map each title in ``batch`` to its linked title, following normalization and redirects."""
+    query = payload.get("query") if isinstance(payload, dict) else None
+    if not isinstance(query, dict):
+        return {}
+    normalized = _from_to(query.get("normalized"))
+    redirects = _from_to(query.get("redirects"))
+    pages = query.get("pages")
+    linked = dict(
+        pair for pair in map(_page_langlink, pages if isinstance(pages, list) else []) if pair
+    )
+    out: dict[str, str] = {}
+    for original in batch:
+        final = normalized.get(original, original)
+        final = redirects.get(final, final)
+        if final in linked:
+            out[original] = linked[final]
+    return out

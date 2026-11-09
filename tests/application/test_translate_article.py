@@ -372,6 +372,79 @@ async def test_dictionary_enrichment_translates_unknown_wikilinks_in_batch() -> 
     assert tgt_lang == "th"
 
 
+async def test_wikilinks_with_a_target_article_use_its_title_not_machine_translation() -> None:
+    """Links whose English article has a Thai langlink link to that Thai title."""
+    wikitext = "Body referencing [[Latvia]] and [[Unknown1]] terms."
+    src = Article(
+        title=ArticleTitle(EN_TITLE),
+        wikitext=wikitext,
+        wikitext_no_ref=wikitext,
+        ref_map={},
+        wikilinks=("Latvia", "Unknown1"),
+        dictionary={},
+    )
+    machine = CountingMachine()
+    wikipedia = FakeWikipediaReader(
+        articles={(EN_TITLE, "en"): src},
+        langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        link_titles={"Latvia": "ประเทศลัตเวีย"},
+    )
+    uc = _make_use_case(
+        wikipedia=wikipedia,
+        machine=machine,
+        quality_gate=QualityGate(min_word_count=0, min_ref_count=0),
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert wikipedia.link_title_calls == [(("Latvia", "Unknown1"), "en", "th")]
+    assert [set(call[0]) for call in machine.batch_calls] == [{"Unknown1"}]
+    assert "[[ประเทศลัตเวีย]]" in draft.wikitext
+
+
+async def test_link_titles_override_glossary_for_link_targets() -> None:
+    """The real article title wins over a glossary term for the link target."""
+    wikitext = "Body referencing [[Latvia]]."
+    src = Article(
+        title=ArticleTitle(EN_TITLE),
+        wikitext=wikitext,
+        wikitext_no_ref=wikitext,
+        ref_map={},
+        wikilinks=("Latvia",),
+        dictionary={},
+    )
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): src},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+            link_titles={"Latvia": "ประเทศลัตเวีย"},
+        ),
+        glossary_repo=FakeGlossaryRepo({"Latvia": "ลัตเวีย"}),
+        quality_gate=QualityGate(min_word_count=0, min_ref_count=0),
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert "[[ประเทศลัตเวีย]]" in draft.wikitext
+
+
+class DecomposedSaraAm(CountingLLM):
+    """Returns Thai with sara am written as nikhahit + sara aa (U+0E4D U+0E32)."""
+
+    async def translate_section(self, content: str, system_instruction: str) -> str:
+        return "สํานักงาน"
+
+
+async def test_decomposed_sara_am_is_normalized_in_output() -> None:
+    src = _good_source_article()
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): src},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=DecomposedSaraAm(),
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert "ํา" not in draft.wikitext
+    assert "สำนักงาน" in draft.wikitext
+
+
 # --- references / pass-through ---------------------------------------------
 
 
@@ -409,6 +482,31 @@ async def test_unrestored_reference_markers_are_logged(caplog: pytest.LogCapture
         draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
     assert "[[REF_99]]" in draft.wikitext
     assert any("reference markers were not restored" in r.message for r in caplog.records)
+
+
+class MarkerDropper(CountingLLM):
+    """Loses one reference marker, the way an LLM sometimes does."""
+
+    async def translate_section(self, content: str, system_instruction: str) -> str:
+        return await super().translate_section(content.replace("[[REF_2]]", ""), system_instruction)
+
+
+async def test_references_dropped_by_the_translator_are_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    src = _good_source_article()
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): src},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=MarkerDropper(),
+    )
+    with caplog.at_level("WARNING"):
+        draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert "<ref>r2</ref>" not in draft.wikitext
+    warnings = [r.message for r in caplog.records if "references were dropped" in r.message]
+    assert warnings and "[[REF_2]]" in warnings[0]
 
 
 async def test_category_blocks_pass_through_unchanged() -> None:

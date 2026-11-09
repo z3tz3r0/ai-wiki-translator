@@ -115,3 +115,16 @@ def replace_bullet_point(
     content = match.group(1)
     translated = translate(replace_with_dictionary(content, dictionary, translate))
     return _replace_group(text, match, 1, translated)
+
+
+_SPLIT_SARA_AM = "\u0e4d\u0e32"  # nikhahit + sara aa
+_SARA_AM = "\u0e33"
+
+
+def normalize_sara_am(text: str) -> str:
+    """Write sara am as one character (U+0E33), never as nikhahit + sara aa.
+
+    Machine translation sometimes emits the split form. It renders the same, but
+    search, sorting and link targets treat it as a different word.
+    """
+    return text.replace(_SPLIT_SARA_AM, _SARA_AM)

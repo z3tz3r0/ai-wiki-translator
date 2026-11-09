@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Protocol, runtime_checkable
@@ -23,6 +24,12 @@ class WikipediaReader(Protocol):
     async def fetch_article(self, title: str, lang: str) -> Article | None: ...
 
     async def fetch_langlinks(self, title: str, lang: str) -> dict[str, str]: ...
+
+    async def fetch_link_titles(
+        self, titles: Sequence[str], source_lang: str, target_lang: str
+    ) -> dict[str, str]:
+        """Map each ``source_lang`` title to its ``target_lang`` article title, when one exists."""
+        ...
 
 
 @runtime_checkable

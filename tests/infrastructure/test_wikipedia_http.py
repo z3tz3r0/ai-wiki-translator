@@ -206,3 +206,92 @@ async def test_integration_fetch_article_against_live_wikipedia() -> None:
     assert article is not None
     assert "Narcissism" in str(article.title)
     assert article.wikitext  # non-empty
+
+
+# --- fetch_link_titles ------------------------------------------------------
+
+
+def _query_transport(
+    pages: dict[str, str | None],
+    *,
+    normalized: dict[str, str] | None = None,
+    redirects: dict[str, str] | None = None,
+    fail_batches: frozenset[int] = frozenset(),
+) -> tuple[httpx.MockTransport, list[httpx.Request]]:
+    """Answer ``action=query&prop=langlinks``. ``pages`` maps a final title to its langlink."""
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if len(seen) - 1 in fail_batches:
+            return httpx.Response(500, json={})
+        asked = request.url.params["titles"].split("|")
+        norm = {k: v for k, v in (normalized or {}).items() if k in asked}
+        after_norm = [norm.get(t, t) for t in asked]
+        redir = {k: v for k, v in (redirects or {}).items() if k in after_norm}
+        finals = {redir.get(t, t) for t in after_norm}
+        result_pages: list[dict[str, Any]] = []
+        for title in sorted(finals):
+            if title not in pages:
+                result_pages.append({"title": title, "missing": True})
+                continue
+            entry: dict[str, Any] = {"title": title, "pageid": 1}
+            if pages[title] is not None:
+                entry["langlinks"] = [{"lang": "th", "title": pages[title]}]
+            result_pages.append(entry)
+        query: dict[str, Any] = {"pages": result_pages}
+        if norm:
+            query["normalized"] = [{"from": k, "to": v} for k, v in norm.items()]
+        if redir:
+            query["redirects"] = [{"from": k, "to": v} for k, v in redir.items()]
+        return httpx.Response(200, json={"batchcomplete": True, "query": query})
+
+    return httpx.MockTransport(handler), seen
+
+
+async def test_fetch_link_titles_follows_normalization_and_redirects() -> None:
+    transport, seen = _query_transport(
+        {"Latvia": "ประเทศลัตเวีย", "Calligra Suite": None},
+        normalized={"latvia": "Latvia"},
+        redirects={"Latvian Republic": "Latvia"},
+    )
+    reader = WikipediaHttpReader(transport=transport)
+    result = await reader.fetch_link_titles(
+        ["latvia", "Latvian Republic", "Calligra Suite", "Nowhere"], "en", "th"
+    )
+    assert result == {"latvia": "ประเทศลัตเวีย", "Latvian Republic": "ประเทศลัตเวีย"}
+    assert len(seen) == 1
+    params = seen[0].url.params
+    assert seen[0].url.host == "en.wikipedia.org"
+    assert params["action"] == "query"
+    assert params["prop"] == "langlinks"
+    assert params["lllang"] == "th"
+    assert params["redirects"] == "1"
+
+
+async def test_fetch_link_titles_sends_at_most_fifty_titles_per_request() -> None:
+    titles = [f"T{i}" for i in range(120)]
+    transport, seen = _query_transport({t: f"ไทย{t}" for t in titles})
+    reader = WikipediaHttpReader(transport=transport)
+    result = await reader.fetch_link_titles(titles, "en", "th")
+    assert [len(r.url.params["titles"].split("|")) for r in seen] == [50, 50, 20]
+    assert len(result) == 120
+
+
+async def test_fetch_link_titles_skips_a_failed_batch_and_logs(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    titles = [f"T{i}" for i in range(60)]
+    transport, _ = _query_transport({t: f"ไทย{t}" for t in titles}, fail_batches=frozenset({0}))
+    reader = WikipediaHttpReader(transport=transport)
+    with caplog.at_level("WARNING"):
+        result = await reader.fetch_link_titles(titles, "en", "th")
+    assert set(result) == {f"T{i}" for i in range(50, 60)}
+    assert any("link title lookup failed" in r.message for r in caplog.records)
+
+
+async def test_fetch_link_titles_with_no_titles_sends_nothing() -> None:
+    transport, seen = _query_transport({})
+    reader = WikipediaHttpReader(transport=transport)
+    assert await reader.fetch_link_titles([], "en", "th") == {}
+    assert seen == []

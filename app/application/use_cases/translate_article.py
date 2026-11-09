@@ -19,7 +19,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -45,8 +45,14 @@ from app.application.services.source_picker import pick_best_source_language
 from app.domain.classification import classify_section
 from app.domain.entities import Article
 from app.domain.merge import merge_dictionaries
-from app.domain.references import count_ref_markers, restore_references, split_into_blocks
+from app.domain.references import (
+    count_ref_markers,
+    ref_markers_in,
+    restore_references,
+    split_into_blocks,
+)
 from app.domain.text_transforms import (
+    normalize_sara_am,
     replace_bullet_point,
     replace_image_description,
     replace_quote,
@@ -95,6 +101,32 @@ _PASSTHROUGH_TYPES: frozenset[SectionType] = frozenset(
         SectionType.SECTION_HEADER,
     }
 )
+
+# How many dropped reference markers a warning names.
+_MAX_LISTED_MARKERS = 10
+
+
+def _restore_with_checks(joined: str, ref_map: Mapping[str, str]) -> str:
+    """Restore references, warning about markers the LLM dropped or left unrestorable.
+
+    A dropped marker loses its reference silently. When it carried a named ref's
+    definition, every later reuse of that name renders as a cite error.
+    """
+    present = ref_markers_in(joined)
+    dropped = [marker for marker in ref_map if marker not in present]
+    if dropped:
+        logger.warning(
+            "%d references were dropped by the translator · %s",
+            len(dropped),
+            ", ".join(dropped[:_MAX_LISTED_MARKERS]),
+        )
+    restored = restore_references(joined, ref_map)
+    leftover = count_ref_markers(restored)
+    if leftover:
+        logger.warning(
+            "%d reference markers were not restored · search the draft for [[REF_", leftover
+        )
+    return restored
 
 
 @dataclass(frozen=True)
@@ -170,7 +202,17 @@ class TranslateArticleUseCase:
 
         glossary = await self.glossary_repo.load(cmd.glossary_path)
         system_instruction = await self.prompt_repo.load(self.prompt_template_id)
-        dictionary = merge_dictionaries(glossary, source_article.dictionary)
+        link_titles = await self.wikipedia.fetch_link_titles(
+            source_article.wikilinks, source_lang, self.target_lang
+        )
+        logger.info(
+            "resolved %d of %d wikilinks to existing %s articles",
+            len(link_titles),
+            len(source_article.wikilinks),
+            self.target_lang,
+        )
+        # A link must point at the real article title, so langlinks win over the glossary.
+        dictionary = merge_dictionaries(glossary, {**source_article.dictionary, **link_titles})
         logger.info("loaded glossary=%d terms, dictionary=%d terms", len(glossary), len(dictionary))
 
         proposed = await self._translate_article(
@@ -277,15 +319,9 @@ class TranslateArticleUseCase:
                 with_dict = replace_with_dictionary(block, base_dictionary, lookup)
                 translated.append(await self.llm.translate_section(with_dict, system_instruction))
 
-        joined = "\n\n".join(translated)
+        joined = normalize_sara_am("\n\n".join(translated))
         logger.info("all sections translated; restoring %d refs", len(source_article.ref_map))
-        restored = restore_references(joined, source_article.ref_map)
-        leftover = count_ref_markers(restored)
-        if leftover:
-            logger.warning(
-                "%d reference markers were not restored · search the draft for [[REF_", leftover
-            )
-        return restored
+        return _restore_with_checks(joined, source_article.ref_map)
 
     async def _save_rejection(
         self,

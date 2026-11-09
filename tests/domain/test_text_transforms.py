@@ -111,3 +111,10 @@ def test_replace_with_dictionary_leaves_reference_markers_alone() -> None:
         "claim[[REF_3]] and [[Ego]]", {"REF_3": "อ้างอิง_3", "Ego": "อีโก้"}, lambda s: f"t:{s}"
     )
     assert out == "claim[[REF_3]] and [[อีโก้]]"
+
+
+def test_normalize_sara_am_joins_nikhahit_and_sara_aa() -> None:
+    from app.domain.text_transforms import normalize_sara_am
+
+    split = "สํานักงาน คำ"
+    assert normalize_sara_am(split) == "สำนักงาน คำ"

@@ -74,6 +74,11 @@ def count_ref_markers(text: str) -> int:
     return len(_REF_MARKER_RE.findall(text))
 
 
+def ref_markers_in(text: str) -> set[str]:
+    """Canonical markers present in ``text``, spacing variants included."""
+    return {ref_marker(int(m.group(1))) for m in _REF_MARKER_RE.finditer(text)}
+
+
 def is_ref_marker(target: str) -> bool:
     """True when a wikilink target is really a reference marker (``REF_12``)."""
     return _REF_TARGET_RE.fullmatch(target) is not None
