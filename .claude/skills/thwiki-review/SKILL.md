@@ -28,9 +28,17 @@ draft `<slug>.wikitext`, and `<slug>.plan.md` (which sections were translated).
    Markdown leftovers, untranslated English lines, phrases from `ai_signs_th.txt`, numbers
    lost in translation, and the reference counts on each side.
 
-3. **Independent review.** Spawn the `wiki-reviewer` agent once, with only the pair file paths.
-   Give it no plan, no notes, no opinion of your own: it must not be anchored on how the draft
-   was made.
+3. **Independent review.** One reviewer, given only the pair files: no plan, no notes, no opinion
+   of your own, so it is not anchored on how the draft was made.
+   Default (zero Claude quota, a model family different from the Gemini translator): copy the
+   pairs to an ASCII-only directory (Thai paths get mangled in argv), write the body of
+   `.claude/agents/wiki-reviewer.md` plus the pair list to a prompt file, and run
+   `& ~/.claude/scripts/codex-delegate.ps1 -Prompt (Get-Content -Raw -Encoding utf8 <file>) -Task review -Effort high -Workdir <ascii dir> -TimeoutSec 1500`
+   in the background. Tell it that BE years are correct and red links are expected.
+   Fallback when codex is unavailable: the `wiki-reviewer` agent.
+   Verify every finding against the pair files before applying it. Findings about text the
+   plan left out on purpose (dropped hatnotes, a heading of a section appended to Thai) are
+   not errors.
 
 4. **Style pass** on the lines the checks or the reviewer flagged, not the whole text.
    Use `thai-humanizer` pattern sections 1 to 17 and `references/banned-words-th.md`, plus the

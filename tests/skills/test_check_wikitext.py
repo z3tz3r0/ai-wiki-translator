@@ -87,3 +87,28 @@ def test_en_dash_allowed_in_ranges_and_pairs_only(checker: ModuleType) -> None:
         "ข้อความหนึ่ง \u2013 ข้อความสอง",
     ]
     assert checker.stray_en_dashes(lines) == [4]
+
+
+def test_split_sara_am_is_reported_with_its_line(checker: ModuleType, tmp_path: Path) -> None:
+    draft = tmp_path / "d.wikitext"
+    draft.write_text("ok line\nสํานักงาน\n", encoding="utf-8")
+    out = checker.report(draft, None, tmp_path / "no-signs.txt")
+    assert "split sara am (U+0E4D U+0E32, write U+0E33): lines [2]" in out
+
+
+def test_buddhist_era_year_counts_as_the_source_year(checker: ModuleType) -> None:
+    source = "Released in 2005 and revised in 2011, with 120 pages."
+    draft = "เผยแพร่ พ.ศ. 2548 แก้ไข 2011 มี 120 หน้า"
+    assert checker.number_gap(draft, source) == []
+    assert checker.number_gap(draft.replace("2548", "2550"), source) == ["2005"]
+
+
+def test_dashes_inside_refs_and_urls_are_not_flagged(checker: ModuleType) -> None:
+    lines = [
+        "text<ref>{{cite web |title=A \u2013 B}}</ref> end",
+        "see [https://example.org/a\u2014b link] here",
+        "real dash \u2014 in prose",
+        "real dash \u2013 in prose",
+    ]
+    assert checker.em_dash_lines(lines) == [3]
+    assert checker.stray_en_dashes(lines) == [4]

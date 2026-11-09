@@ -8,11 +8,13 @@ Reports, with line numbers:
   * markup balance: {{ }}, [[ ]], <ref> open/close, named refs reused but never defined
   * heading levels (level 1, skipped levels) and bold outside the lead
   * em dashes (U+2014) and Markdown leftovers (**, ##, ```), which never belong here
+  * sara am written as nikhahit + sara aa (U+0E4D U+0E32) instead of U+0E33
   * en dashes (U+2013) outside ranges and pairs: th.wiki style allows them only there
   * long lines that are still mostly Latin script (untranslated English)
   * phrases from the signs list: STRONG, MOS, SIGN and RAW ones always (RAW scans refs and
     URLs too), SOFT ones only when frequent
-  * with --source: numbers (years, quantities) in the source but missing from the draft,
+  * with --source: numbers (years, quantities) in the source but missing from the draft
+    (a Buddhist-era year in the draft counts as its common-era year),
     and the <ref> count on each side
 Exit code 0 always · this is a report, the reviewer decides.
 """
@@ -37,8 +39,13 @@ REF_BLOCK = re.compile(r"<ref[^>/]*>.*?</ref>|<ref[^>]*/>", re.S | re.I)
 TEMPLATE = re.compile(r"\{\{[^{}]*\}\}")
 LINK_TARGET = re.compile(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]")
 NUMBER = re.compile(r"(?<![\w.])\d[\d,.]*\d(?![\w])|(?<![\w.])\d(?![\w.])")
+EXTERNAL_URL = re.compile(r"https?://[^\s\]|}]+")
 MARKDOWN = re.compile(r"\*\*[^*\n]+\*\*|^#{1,6}\s|```", re.M)
 EM_DASH = re.compile("\u2014")
+SPLIT_SARA_AM = re.compile("\u0e4d\u0e32")  # nikhahit + sara aa, write U+0E33
+# Buddhist era = common era + 543. A draft year in this span may stand for a source year.
+BE_OFFSET = 543
+BE_YEARS = range(1543, 2744)
 # a range or pair: after a digit (1953\u20132008, 1999 \u2013 ...) or unspaced between words
 EN_DASH_ALLOWED = re.compile(r"(?<=\d)\s?\u2013|(?<=\S)\u2013(?=\S)")
 HEADING = re.compile(r"^(=+)[^=].*?[^=](=+)\s*$")
@@ -118,9 +125,23 @@ def bold_outside_lead(lines: list[str]) -> list[int]:
     return [n for n, line in enumerate(lines, 1) if n > first and BOLD.search(line)]
 
 
+def without_citations(line: str) -> str:
+    """A line minus its <ref> blocks and URLs: both quote sources verbatim."""
+    return EXTERNAL_URL.sub("", REF_BLOCK.sub("", line))
+
+
+def em_dash_lines(lines: list[str]) -> list[int]:
+    """Lines with an em dash in the article's own text."""
+    return [n for n, line in enumerate(lines, 1) if EM_DASH.search(without_citations(line))]
+
+
 def stray_en_dashes(lines: list[str]) -> list[int]:
     """Lines with an en dash used as sentence punctuation rather than in a range or pair."""
-    return [n for n, line in enumerate(lines, 1) if "\u2013" in EN_DASH_ALLOWED.sub("", line)]
+    return [
+        n
+        for n, line in enumerate(lines, 1)
+        if "\u2013" in EN_DASH_ALLOWED.sub("", without_citations(line))
+    ]
 
 
 def line_hits(lines: list[str], pattern: re.Pattern[str]) -> list[int]:
@@ -173,7 +194,11 @@ def number_gap(draft: str, source: str) -> list[str]:
     def numbers(text: str) -> Counter[str]:
         return Counter(n.replace(",", "") for n in NUMBER.findall(prose(text)))
 
-    missing = numbers(source) - numbers(draft)
+    found = numbers(draft)
+    for number, count in list(found.items()):
+        if number.isdigit() and int(number) in BE_YEARS:
+            found[str(int(number) - BE_OFFSET)] += count
+    missing = numbers(source) - found
     # single digits match too much to mean anything
     meaningful = [n for n in missing if len(n.replace(".", "")) >= 2]
     ranked = sorted(meaningful, key=lambda n: (-len(n), n))
@@ -189,9 +214,11 @@ def report(draft_path: Path, source_path: Path | None, signs_path: Path) -> str:
     out = [f"# check_wikitext · {draft_path.name} · {len(lines)} lines"]
     out.append("balance: " + ("; ".join(balance(draft)) or "ok"))
     out.append(f"named refs reused but never defined: {undefined_named_refs(draft) or 'none'}")
-    out.append(f"em dashes (U+2014): lines {line_hits(lines, EM_DASH) or 'none'}")
+    out.append(f"em dashes (U+2014): lines {em_dash_lines(lines) or 'none'}")
     out.append(f"en dashes outside ranges (rephrase): lines {stray_en_dashes(lines) or 'none'}")
     out.append(f"markdown leftovers: lines {line_hits(lines, MARKDOWN) or 'none'}")
+    split = line_hits(lines, SPLIT_SARA_AM)
+    out.append(f"split sara am (U+0E4D U+0E32, write U+0E33): lines {split or 'none'}")
     out.append("headings: " + ("; ".join(heading_issues(lines)) or "ok"))
     out.append(f"bold outside the lead: lines {bold_outside_lead(lines) or 'none'}")
     out.append(f"mostly-Latin lines: {latin_lines(lines) or 'none'}")

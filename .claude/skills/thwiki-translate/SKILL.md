@@ -63,8 +63,9 @@ Workdir: `~/Documents/wiki-translations/<YYYY-MM-DD>/<slug>/`, the folder the CL
    that would add no value for Thai readers, and say which ones you skipped and why.
    Show the plan to the owner and wait for approval.
 
-6. **Assemble.** When the CLI finishes, read the `<slug>.review.md` header (stop at `## Diff`).
-   Gate `rejected_source`: stop and report the reasons.
+6. **Assemble.** When the CLI finishes, read the `<slug>.review.md` header (stop at `## Diff`)
+   and the `WARNING` lines of the run log (key pool rests, `references were dropped`,
+   `reference markers were not restored`). Gate `rejected_source`: stop and report the reasons.
    Otherwise outline the draft: `outline.py <workdir>/<slug>.wikitext`. Its sections follow the
    English order, so English section N maps to draft section N.
    Build `<workdir>/<slug>.merged.wikitext` from the saved current Thai wikitext, inserting or
@@ -72,6 +73,12 @@ Workdir: `~/Documents/wiki-translations/<YYYY-MM-DD>/<slug>/`, the folder the CL
    Move blocks, do not rewrite prose here. Keep the Thai article's existing infobox, categories,
    interlanguage and maintenance templates unless the plan says otherwise. Remove a maintenance
    template (such as the update notice) only when the plan covers what it asked for.
+   After moving: every `<ref name=x/>` reuse needs its definition in the merged file. When the
+   definition sits in a skipped section, or the LLM dropped its marker, put the full `<ref>`
+   from the draft (else from the English wikitext) at the first reuse. Drop a `{{Main}}`,
+   `{{Further}}` or `{{See also}}` hatnote whose target is missing on th.wiki.
+   Link check: list link targets in the moved text that are missing on th.wiki (API
+   `prop=info`, 50 titles a call) for the review packet.
 
 7. **Hand off** to `thwiki-review` with the merged file, the saved English wikitext, and the
    plan. Record the English revision id and the model version for `thwiki-publish-prep`.
