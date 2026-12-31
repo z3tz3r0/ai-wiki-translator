@@ -27,7 +27,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-DEFAULT_SIGNS = Path(__file__).with_name("ai_signs_th.txt")
+DEFAULT_SIGNS = Path(__file__).resolve().parents[1] / "ai_signs_th.txt"  # thwiki-review/
 SOFT_MIN_HITS = 3
 LATIN_SHARE = 0.4
 LATIN_MIN_LETTERS = 40
@@ -40,7 +40,8 @@ TEMPLATE = re.compile(r"\{\{[^{}]*\}\}")
 LINK_TARGET = re.compile(r"\[\[(?:[^|\]]*\|)?([^\]]*)\]\]")
 NUMBER = re.compile(r"(?<![\w.])\d[\d,.]*\d(?![\w])|(?<![\w.])\d(?![\w.])")
 EXTERNAL_URL = re.compile(r"https?://[^\s\]|}]+")
-MARKDOWN = re.compile(r"\*\*[^*\n]+\*\*|^#{1,6}\s|```", re.M)
+# A line starting "# " is a wikitext numbered list, so only bold and code fences count.
+MARKDOWN = re.compile(r"\*\*[^*\n]+\*\*|```", re.M)
 EM_DASH = re.compile("\u2014")
 SPLIT_SARA_AM = re.compile("\u0e4d\u0e32")  # nikhahit + sara aa, write U+0E33
 # Buddhist era = common era + 543. A draft year in this span may stand for a source year.
@@ -50,15 +51,17 @@ BE_YEARS = range(1543, 2744)
 EN_DASH_ALLOWED = re.compile(r"(?<=\d)\s?\u2013|(?<=\S)\u2013(?=\S)")
 HEADING = re.compile(r"^(=+)[^=].*?[^=](=+)\s*$")
 BOLD = re.compile(r"'''[^']+'''")
-ALWAYS = ("strong", "mos", "sign", "raw")  # buckets reported on every hit
+ALWAYS = ("strong", "mos", "sign", "raw", "calque")  # buckets reported on every hit
 RAW = "raw"  # scanned on raw wikitext, refs and URLs included
 
 
 def load_signs(path: Path) -> dict[str, list[str]]:
-    """Parse the signs file into buckets (`[strong]`, `[mos]`, `[sign]`, `[raw]`, `[soft]`).
+    """Parse the signs file into buckets (`[strong]`, `[mos]`, `[sign]`, `[raw]`, `[calque]`, `[soft]`).
 
-    `#` starts a comment line.
+    `#` starts a comment line. A missing file is an error: an empty list would report "none".
     """
+    if not path.is_file():
+        raise SystemExit(f"signs file not found: {path}")
     buckets: dict[str, list[str]] = {name: [] for name in (*ALWAYS, "soft")}
     current = "strong"
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -210,7 +213,7 @@ def number_gap(draft: str, source: str) -> list[str]:
 def report(draft_path: Path, source_path: Path | None, signs_path: Path) -> str:
     draft = draft_path.read_text(encoding="utf-8")
     lines = draft.splitlines()
-    buckets = load_signs(signs_path) if signs_path.is_file() else {}
+    buckets = load_signs(signs_path)
     out = [f"# check_wikitext · {draft_path.name} · {len(lines)} lines"]
     out.append("balance: " + ("; ".join(balance(draft)) or "ok"))
     out.append(f"named refs reused but never defined: {undefined_named_refs(draft) or 'none'}")

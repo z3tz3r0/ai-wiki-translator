@@ -7,6 +7,7 @@
 # [sign]    patroller AI-writing signs, always reported
 # [raw]     same, but scanned on raw wikitext so URLs inside refs count
 # [soft]    connectives, puffery and ornate wording, reported when 3+ in the text
+# [calque]  English sentence shapes kept in Thai, always reported, advisory (rewrite the sentence)
 
 [strong]
 ในฐานะโมเดลภาษา
@@ -102,3 +103,18 @@ utm_source=copilot.com
 referrer=grok.com
 # a reference the CLI failed to restore (app/domain/references.py)
 re:\[\[\s*REF[_ ]\d+\s*\]\]
+
+# English sentence shapes found in the ลายมือชื่อดิจิทัล draft (owner review 2026-11-10)
+[calque]
+# "It is infeasible to ..." with a dummy subject
+re:เป็นไปไม่ได้[^\n]{0,60}?ที่จะ
+# "given X, does Y"
+re:เมื่อได้รับ[^\n]{0,60}?\sจะ
+# "on a message / on a document"
+re:บน(?:ข้อความ|เอกสาร)
+# "To create a forgery" nominal chain
+re:ในการ[ก-๛]{0,12}การ
+# trailing "which does not lead to ..."
+re:ซึ่งไม่นำไปสู่
+# English aside in parentheses mid-sentence (glosses like "(อังกฤษ: ...)" are fine)
+re:[ก-๛] \((?!อังกฤษ)(?:จาก|ซึ่ง|หรือที่|อันเป็น)

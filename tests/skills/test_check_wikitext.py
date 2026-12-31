@@ -92,7 +92,9 @@ def test_en_dash_allowed_in_ranges_and_pairs_only(checker: ModuleType) -> None:
 def test_split_sara_am_is_reported_with_its_line(checker: ModuleType, tmp_path: Path) -> None:
     draft = tmp_path / "d.wikitext"
     draft.write_text("ok line\nสํานักงาน\n", encoding="utf-8")
-    out = checker.report(draft, None, tmp_path / "no-signs.txt")
+    empty = tmp_path / "empty-signs.txt"
+    empty.write_text("", encoding="utf-8")
+    out = checker.report(draft, None, empty)
     assert "split sara am (U+0E4D U+0E32, write U+0E33): lines [2]" in out
 
 
@@ -112,3 +114,31 @@ def test_dashes_inside_refs_and_urls_are_not_flagged(checker: ModuleType) -> Non
     ]
     assert checker.em_dash_lines(lines) == [3]
     assert checker.stray_en_dashes(lines) == [4]
+
+
+def test_wikitext_numbered_lists_are_not_markdown(checker: ModuleType) -> None:
+    lines = ["# รายการแรก", "#: ต่อเนื่อง", "**ตัวหนา** ข้อความ", "```", "plain"]
+    assert checker.line_hits(lines, checker.MARKDOWN) == [3, 4]
+
+
+def test_calque_bucket_flags_english_sentence_shapes(checker: ModuleType) -> None:
+    signs = checker.load_signs(checker.DEFAULT_SIGNS)
+    lines = [
+        "ควรเป็นไปไม่ได้ในทางปฏิบัติที่จะสร้างลายมือชื่อให้ผู้อื่น",
+        "ซึ่งเมื่อได้รับข้อความและกุญแจส่วนตัว จะสร้างลายมือชื่อ",
+        "ผู้ที่ไม่รู้กุญแจส่วนตัวต้องคำนวณลายมือชื่อไม่ได้ในทางปฏิบัติ",
+    ]
+    calque = [r for r in checker.sign_report(lines, signs) if r.startswith("CALQUE")]
+    assert any(r.endswith("lines [1]") for r in calque)
+    assert any(r.endswith("lines [2]") for r in calque)
+    assert not any("3" in r.split("lines")[-1] for r in calque)
+
+
+def test_default_signs_file_exists_and_missing_file_is_an_error(
+    checker: ModuleType, tmp_path: Path
+) -> None:
+    import pytest
+
+    assert checker.DEFAULT_SIGNS.is_file()
+    with pytest.raises(SystemExit):
+        checker.load_signs(tmp_path / "missing.txt")

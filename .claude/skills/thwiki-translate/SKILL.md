@@ -14,7 +14,7 @@ those limits: Gemini translates, you plan and assemble, the owner reviews and pu
 |---|---|---|
 | update | Thai article exists, English is newer (Growth task `update`) | supported |
 | expand | Thai article is a stub, English covers more (Growth task `expand`) | supported, same steps |
-| new | no Thai article yet | not supported: `wiki-translate` starts from a Thai title and its language links. Say so and stop |
+| new | no Thai article yet | supported: add `--source-title "<English title>"` (needs `--source-lang`). The owner picks the Thai title (`references/content.md` Titles). There is no Thai text to keep, so step 5 is a section list and step 6 adds only Thai categories, hatnote checks and the link check. Offer a redirect for the other common Thai name |
 | Thai-only topic | no English article | not this skill |
 
 ## Token rules
@@ -47,7 +47,11 @@ Workdir: `~/Documents/wiki-translations/<YYYY-MM-DD>/<slug>/`, the folder the CL
    Do not pipe it through `tail` or similar: that hides the exit code. Without `PYTHONUTF8=1`
    Windows prints to a pipe in cp1252 and the CLI crashes on the Thai summary line after saving
    (`app/interfaces/cli/main.py:69`).
-   If the owner keeps a glossary, add `--glossary <path>`.
+   Add `--glossary glossaries/<topic>.txt` when a topic glossary exists. The CLI lists the
+   glossary terms each section contains in that section's prompt, so prose terms stay
+   consistent (link targets come from th.wiki titles regardless). For a new topic, build the
+   glossary first: Thai article titles of the concepts win, then the form most th.wiki
+   articles use (search `totalhits`); terms with no settled Thai usage go to the owner.
 
 4. **Outline both articles while it runs.**
    `python -X utf8 -I .claude/skills/thwiki-translate/scripts/outline.py th:<Thai title> en:<English title> --save <workdir>`

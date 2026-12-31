@@ -121,3 +121,26 @@ already follows the guide), clear, and every fact verifiable from its reference.
   string of links.
 - External links only in `แหล่งข้อมูลอื่น`, and only when highly relevant or adding detail the
   article has no room for. Links that support a statement are references, in `อ้างอิง`.
+
+## Natural Thai, measured against บทความคัดสรร (2026-11-10)
+
+Baseline: 24 featured explanatory articles (science, technology, explainers translated from
+English), 835K Thai characters. Rates per 1,000 Thai characters, featured vs the first
+ลายมือชื่อดิจิทัล draft (Gemini 3.8 Flash): ถูก passive 0.5 vs 1.2, ได้รับการ 0.1 vs 0.8,
+สามารถ 1.2 vs 2.1, การ 8.9 vs 11.8, โดย 1.6 vs 2.2, ทำให้ 0.9 vs 0.5, mean clause between spaces
+36 vs 41 characters. Featured articles name the actor, use plain verbs, and keep clauses short.
+
+Rewrite rules, each from a real sentence in that draft (literal → natural):
+- English passive becomes an active clause with the real actor, or a verb that already carries
+  the sense: สามารถถูกคัดลอกและวางลงบนข้อความปลอมแปลงได้ → คัดลอกไปวางในข้อความปลอมได้,
+  อาจถูกดัดแปลงระหว่างทาง → อาจเกิดการดัดแปลงระหว่างทาง. Keep ถูก for adverse events only.
+- "can" is verb + ได้. Write สามารถ only when capability itself is the point.
+- A nominalized result becomes a verb clause: ส่งผลให้การปลอมแปลง…เป็นสิ่งที่ไม่อาจทำได้ในทางปฏิบัติ
+  → จึงเป็นไปไม่ได้ในทางปฏิบัติที่ผู้ใดจะปลอมแปลง….
+- Do not translate connectives word for word. "In contrast, X…" folds into the sentence before:
+  ต่างจาก X ที่…. Not ในทางตรงกันข้าม.
+- Break possessive chains: กุญแจส่วนตัวของกุญแจสาธารณะนั้น → กุญแจส่วนตัวที่คู่กัน.
+- Pick the sense, not the first dictionary entry: legitimate message = ข้อความจริง (not
+  ข้อความที่ถูกต้อง), selective modification = การดัดแปลงเฉพาะจุด (not แบบเลือกได้).
+- "Not all X do Y" names the subset: ลายมือชื่ออิเล็กทรอนิกส์บางประเภทไม่ได้ใช้ลายมือชื่อดิจิทัล.
+  "…ไม่ได้ใช้…ทั้งหมด" is ambiguous.

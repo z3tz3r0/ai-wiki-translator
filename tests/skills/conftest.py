@@ -30,3 +30,13 @@ def outline() -> ModuleType:
 @pytest.fixture(scope="session")
 def checker() -> ModuleType:
     return _load("thwiki-review/scripts/check_wikitext.py")
+
+
+@pytest.fixture(scope="session")
+def pairer() -> ModuleType:
+    return _load("thwiki-review/scripts/pair_sections.py")
+
+
+@pytest.fixture(scope="session")
+def assembler() -> ModuleType:
+    return _load("thwiki-translate/scripts/assemble_new.py")
