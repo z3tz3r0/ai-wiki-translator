@@ -23,25 +23,44 @@ Fill in, keep it under one line, never vague (วิธีใช้:ความ
 |---|---|
 | whole article translated | `การแก้ไขนี้เป็นการแปลบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ Gemini ({MODEL}) และ MinT ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
 | some sections translated (update, expand) | `ปรับปรุงเนื้อหา โดยบางส่วนแปลจากบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ Gemini ({MODEL}) และ MinT ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
+| owner's own draft translated | `แปลจากร่างภาษาอังกฤษของผู้แก้ไขเอง (รุ่น {DRAFT_REVID} ของ [[{DRAFT_PAGE}]]) · ใช้ {MODEL} ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
 
-`{MODEL}` is the model the CLI ran with (`gemini-flash-lite-latest` unless the owner pinned one).
+Owner connected to the subject: add ` · ผู้แก้ไขมีส่วนเกี่ยวข้องกับหัวข้อนี้ (ผลประโยชน์ทับซ้อน)` to any row.
+
+`{MODEL}` is the model that translated: for the CLI the one it ran with
+(`gemini-flash-lite-latest` unless the owner pinned one), for an own draft the model that did it.
 The first row is the wording วิกิพีเดีย:การแปลภาษา recommends, plus the revision id and the
-LLM disclosure วิกิพีเดีย:แบบจำลองภาษาขนาดใหญ่ requires. Show the summary to the owner.
+LLM disclosure วิกิพีเดีย:แบบจำลองภาษาขนาดใหญ่ asks for ("ควรระบุ").
 
-## 2. Stage the edit (no article text through tool calls)
+**Before staging, get the owner's OK on the summary.** Quote the exact text in chat, not a
+description of it. Say that it is public, that it cannot be edited after saving, and that it names
+the AI model (and the connection, when there is one). If the owner does not want the disclosure,
+do not stage the edit and do not quietly drop it.
 
-1. Put the file on the clipboard, zero tokens:
-   PowerShell `Set-Clipboard -Value (Get-Content -Raw -Encoding UTF8 '<workdir>\<slug>.merged.wikitext')`.
-   Tell the owner this replaced their clipboard.
-2. `navigate_page` to `https://th.wikipedia.org/w/index.php?title=<Thai title>&action=edit`.
-3. `evaluate_script`: return `mw.config.get('wgUserName')`. Not the owner's account: stop.
-4. Focus the edit box with `evaluate_script` (`document.getElementById('wpTextbox1').focus()`,
-   or the CodeMirror content element when syntax highlighting is on), then `press_key`
-   `Control+A`, then `press_key` `Control+V`.
-5. `evaluate_script`: set `#wpSummary` to the summary, then click `#wpDiff` (show changes).
-6. `evaluate_script`: return the length of the edit box text and the diff table row count. Report
-   both. If the length is far from the file size, say so, the paste may have failed.
-7. Tell the owner: the diff is open, read it, press เผยแพร่ if it looks right.
+## 2. Stage the edit (no article text printed into the conversation)
+
+1. Open `https://th.wikipedia.org/w/index.php?title=<Thai title>&action=edit` in a new tab, so the
+   owner's open tabs stay as they are.
+2. `evaluate_script`: return `wgUserName`, `wgPageName` and `wgCurRevisionId` from `mw.config`.
+   - Not the owner's account, or not the right page: stop.
+   - `wgCurRevisionId` is not the revision the draft was built on (0 for a page that does not
+     exist yet): stop. Someone, often the owner, edited the page meanwhile, and MediaWiki gives no
+     conflict warning for an edit made before the form was opened. Diff the two revisions, rebuild
+     the draft on the live one, re-run the `thwiki-review` checks, then start this section again.
+3. Fill the edit box.
+   - Linux, or wherever a script can read the file and call `evaluate_script`: run
+     `await mw.loader.using('jquery.textSelection')`, then
+     `$('#wpTextbox1').textSelection('setContents', <file text as a JSON string>)`. Pass the text
+     from a variable and do not print it.
+   - Windows: PowerShell
+     `Set-Clipboard -Value (Get-Content -Raw -Encoding UTF8 '<workdir>\<slug>.merged.wikitext')`
+     and tell the owner this replaced their clipboard. Focus the edit box with `evaluate_script`
+     (`document.getElementById('wpTextbox1').focus()`, or the CodeMirror content element when
+     syntax highlighting is on), then `press_key` `Control+A`, then `press_key` `Control+V`.
+4. `evaluate_script`: set `#wpSummary` to the approved summary, then click `#wpDiff` (show changes).
+5. `evaluate_script`: return the length of the edit box text, the summary and the diff table row
+   count. Report them. If the length is far from the file size, say so, the fill may have failed.
+6. Tell the owner: the diff is open, read it, press เผยแพร่ if it looks right.
 
 ## 3. After the owner publishes
 

@@ -1,6 +1,6 @@
 ---
 name: thwiki-translate
-description: Bring an existing Thai Wikipedia article up to date or expand it from its English counterpart, using this repo's Gemini CLI for the translation and keeping the existing Thai text. Use for th.wiki suggested edits of type "update" or "expand", or when the owner names a Thai article to update from English. Produces a merged wikitext draft and hands it to thwiki-review. Never edits Wikipedia.
+description: Bring an existing Thai Wikipedia article up to date or expand it from its English counterpart, using this repo's Gemini CLI for the translation and keeping the existing Thai text. Use for th.wiki suggested edits of type "update" or "expand", or when the owner names a Thai article to update from English. Also use when the owner asks to translate their own English draft (sandbox, user page or file) into Thai. Produces a merged wikitext draft and hands it to thwiki-review. Never edits Wikipedia.
 ---
 
 # thwiki-translate
@@ -15,7 +15,8 @@ those limits: Gemini translates, you plan and assemble, the owner reviews and pu
 | update | Thai article exists, English is newer (Growth task `update`) | supported |
 | expand | Thai article is a stub, English covers more (Growth task `expand`) | supported, same steps |
 | new | no Thai article yet | supported: add `--source-title "<English title>"` (needs `--source-lang`). The owner picks the Thai title (`references/content.md` Titles). There is no Thai text to keep, so step 5 is a section list and step 6 adds only Thai categories, hatnote checks and the link check. Offer a redirect for the other common Thai name |
-| Thai-only topic | no English article | not this skill |
+| own draft | the owner wrote an English draft (sandbox, user page or file), no English article needed | supported: follow "Own draft" below instead of the numbered steps |
+| Thai-only topic | no English article and no draft by the owner | not this skill |
 
 ## Token rules
 
@@ -85,4 +86,24 @@ Workdir: `~/Documents/wiki-translations/<YYYY-MM-DD>/<slug>/`, the folder the CL
    `prop=info`, 50 titles a call) for the review packet.
 
 7. **Hand off** to `thwiki-review` with the merged file, the saved English wikitext, and the
-   plan. Record the English revision id and the model version for `thwiki-publish-prep`.
+   plan. Record the English revision id, the Thai revision id the merged file was built on, and
+   the model version for `thwiki-publish-prep`.
+
+## Own draft
+
+No wiki community has checked this English text, so its claims and citations get checked here.
+
+1. Do step 1 (rule freshness), then settle the connection question in `thwiki-rules`
+   ("Connected to the subject"). Ask whether the owner wrote the English themselves: translating
+   an AI-written draft is still an AI-written new article, which is banned.
+2. Read the draft wikitext (API, with its revision id) and save it as `<workdir>/<slug>.en.wikitext`.
+   Record the page and revision id. The owner picks the Thai title.
+3. Open every cited source and check that it supports the sentence it is attached to. Fix wrong
+   titles, dates and dead links. Leave an unsupported claim out of the Thai and list it for the
+   owner. A source that could not be opened is listed as unchecked.
+4. Translate the draft yourself into `<workdir>/<slug>.merged.wikitext`, following
+   `references/style.md` in `thwiki-rules`, including its section measured against บทความคัดสรร.
+   Use th.wiki's own templates and check that link targets exist. Add no fact the draft does not
+   have: when research finds something new, the owner writes that sentence first.
+5. Always hand off to `thwiki-review`, then `thwiki-publish-prep`, with the draft's page and
+   revision id, the revision id of the page being replaced, and the model that translated.

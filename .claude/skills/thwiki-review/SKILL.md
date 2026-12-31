@@ -13,6 +13,8 @@ that need a decision.
 
 From `thwiki-translate`: `<workdir>/<slug>.merged.wikitext`, the saved English wikitext, the
 draft `<slug>.wikitext`, and `<slug>.plan.md` (which sections were translated).
+Own draft mode has no plan and no CLI draft: the whole `<slug>.en.wikitext` and
+`<slug>.merged.wikitext` are one pair.
 
 ## Steps
 
@@ -30,12 +32,14 @@ draft `<slug>.wikitext`, and `<slug>.plan.md` (which sections were translated).
 
 3. **Independent review.** One reviewer, given only the pair files: no plan, no notes, no opinion
    of your own, so it is not anchored on how the draft was made.
-   Default (zero Claude quota, a model family different from the Gemini translator): copy the
+   On Linux: the `wiki-reviewer` agent. `codex-task` there wants a repo and a plan file, so it
+   does not fit this review.
+   Default on Windows (zero Claude quota, a model family different from the Gemini translator): copy the
    pairs to an ASCII-only directory (Thai paths get mangled in argv), write the body of
    `.claude/agents/wiki-reviewer.md` plus the pair list to a prompt file, and run
    `& ~/.claude/scripts/codex-delegate.ps1 -Prompt (Get-Content -Raw -Encoding utf8 <file>) -Task review -Effort high -Workdir <ascii dir> -TimeoutSec 1500`
    in the background. Tell it that BE years are correct and red links are expected.
-   Fallback when codex is unavailable: the `wiki-reviewer` agent.
+   Fallback on Windows when codex is unavailable: the `wiki-reviewer` agent.
    Verify every finding against the pair files before applying it. Findings about text the
    plan left out on purpose (dropped hatnotes, a heading of a section appended to Thai) are
    not errors.
@@ -55,7 +59,8 @@ draft `<slug>.wikitext`, and `<slug>.plan.md` (which sections were translated).
    `references/style.md` says: owner decision A keeps en dashes only in ranges and pairs).
 
 6. **Packet**: `<workdir>/<slug>.packet.md`, at most about 40 lines:
-   - header: Thai title, mode, English title and revision id, sections changed, BLP yes or no
+   - header: Thai title, mode, English title and revision id, sections changed, BLP yes or no,
+     owner connected to the subject yes or no
    - **Decide**: items only the owner can settle (meaning doubts, terms, removed or contradicted
      Thai sentences from the plan), each one line with the merged-file line number
    - **Applied**: one line per change made in step 5

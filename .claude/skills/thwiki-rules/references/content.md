@@ -54,6 +54,20 @@ against a verbatim Thai quote from its page. The page wins over this summary.
   data. No contact details. Birth year only, when the person is marginally notable or objects.
 - Categories, lists and infobox entries need sourced article text behind them.
 
+## Conflict of interest (วิกิพีเดีย:ผลประโยชน์ทับซ้อน, rev 13029256, read 2026-12-31)
+
+- Financial ties count: owner, employee, contractor, investor or other stakeholder. Disclose the
+  connection wherever the affected article is involved. Paid contributions must also name who
+  pays, on whose behalf, and other relevant affiliations.
+- Editing the affected article directly is strongly discouraged. Propose the change on its talk
+  page with `{{edit COI}}`, in the owner's own words (no AI-written talk comments).
+- New articles go through วิกิพีเดีย:ว่าที่บทความ (AfC, rev 13105479) instead of direct creation.
+  Disclose on the draft's talk page, and leave categories off the draft. AfC is for new and
+  connected editors, experienced editors with no connection are asked not to use it.
+- A connected editor does not review the article, in AfC or anywhere else.
+- Second accounts (วิกิพีเดีย:หุ่นเชิด, rev 13129331): "สร้างบัญชีใหม่เพื่อหลบการตรวจพบ" is listed as
+  abuse. It can get every account involved blocked and the accounts and IP addresses published.
+
 ## Titles (วิกิพีเดีย:ชื่อบทความ, rev 13323237)
 
 - Thai script, the name reliable Thai sources use, the official Thai spelling over the

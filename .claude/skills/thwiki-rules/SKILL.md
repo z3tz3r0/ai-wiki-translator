@@ -14,7 +14,7 @@ page read only the diff link it prints, then update the rule here.
 
 | File | Load when |
 |---|---|
-| `references/content.md` | choosing what to add or keep: neutrality, verifiability, sources, living people, titles, speedy deletion |
+| `references/content.md` | choosing what to add or keep: neutrality, verifiability, sources, living people, conflict of interest, titles, speedy deletion |
 | `references/style.md` | writing or reviewing Thai text: layout, transliteration, numbers, dates, punctuation, links |
 | `references/ai-signs.md` | reviewing: the AI-writing signs th.wiki patrollers look for |
 
@@ -39,9 +39,22 @@ page read only the diff link it prints, then update the rule here.
 - Talk page: `{{หน้าที่ถูกแปล|en|<Title>|version=<en revid>|insertversion=<th revid>}}`,
   with `|partial=yes` when only part was translated.
 
+## Connected to the subject (วิกิพีเดีย:ผลประโยชน์ทับซ้อน)
+
+- Before drafting about a company, product, organisation or person, ask the owner whether they
+  are connected to it (owner, employee, contractor, investor, family). Skip the question when
+  they already said so.
+- Connected: tell the owner before any drafting that the link must be disclosed, that a new
+  article goes through วิกิพีเดีย:ว่าที่บทความ (AfC) instead of being created directly, and that
+  changes to an existing article are proposed on its talk page. Details in
+  `references/content.md`.
+- Never help publish through a second or unrelated account to hide the connection
+  (วิกิพีเดีย:หุ่นเชิด). Say why and offer the AfC route.
+
 ## Bold or careful (วิกิพีเดีย:ขอให้กล้า)
 
-- New article: be bold, publish once it passes review.
+- New article: be bold, publish once it passes review. Not when the owner is connected to the
+  subject (section above).
 - Existing article: careful. Read the whole Thai article and its talk page first. Featured
   (`หมวดหมู่:บทความคัดสรร`), good (`หมวดหมู่:บทความคุณภาพ`), protected or disputed articles need
   the owner's go-ahead and often consensus on the talk page first.

@@ -1,9 +1,12 @@
 # AI-writing signs th.wiki patrollers look for
 
-From วิกิพีเดีย:สัญญาณของการเขียนด้วยปัญญาประดิษฐ์ (rev 13277686), paraphrased. The page itself
+From วิกิพีเดีย:สัญญาณของการเขียนด้วยปัญญาประดิษฐ์ (rev 13506419), paraphrased. The page itself
 says these signs alone are not grounds for speedy deletion, and that detectors (GPTZero,
-Pangram) and gut feeling are unreliable. Pages made by an LLM with no human review can be
-deleted under G15. Use this list to find what to fix, not to judge.
+Pangram) and gut feeling are unreliable. The criterion for unreviewed LLM pages (G15) is English
+Wikipedia's. Thai Wikipedia has none, but such a page can still be deleted under another
+criterion, for example บ2 (unreadable or machine-like Thai). The page is translated from English
+and says real Thai AI text may show different signs, so a clean pass here proves little. Use this
+list to find what to fix, not to judge.
 
 `thwiki-review/scripts/check_wikitext.py` catches the mechanical ones (marked ⚙). The rest
 need a reader.
