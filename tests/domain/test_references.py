@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from app.domain.references import (
     count_ref_markers,
+    drop_foreign_markers,
     is_ref_marker,
     remove_comments,
     restore_references,
@@ -101,3 +102,20 @@ def test_is_ref_marker_matches_link_targets_that_are_markers() -> None:
     assert is_ref_marker("REF_55")
     assert is_ref_marker(" REF 7 ")
     assert not is_ref_marker("Reference manager")
+
+
+def test_drop_foreign_markers_removes_markers_the_source_block_lacks() -> None:
+    cleaned, removed = drop_foreign_markers("a [[REF_1]] b [[REF_9]]", "x [[REF_1]]")
+    assert cleaned == "a [[REF_1]] b "
+    assert removed == ["[[REF_9]]"]
+
+
+def test_drop_foreign_markers_keeps_only_as_many_copies_as_the_source() -> None:
+    cleaned, removed = drop_foreign_markers("a[[REF_1]] b[[REF_1]] c[[ REF_1 ]]", "x[[REF_1]]")
+    assert cleaned == "a[[REF_1]] b c"
+    assert removed == ["[[REF_1]]", "[[REF_1]]"]
+
+
+def test_drop_foreign_markers_leaves_a_faithful_translation_alone() -> None:
+    text = "ก[[REF_2]] ข[[REF_3]]"
+    assert drop_foreign_markers(text, "a[[REF_2]] b[[REF_3]]") == (text, [])

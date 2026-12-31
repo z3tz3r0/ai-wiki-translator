@@ -47,20 +47,41 @@ from app.domain.entities import Article
 from app.domain.merge import merge_dictionaries
 from app.domain.references import (
     count_ref_markers,
+    drop_foreign_markers,
     ref_markers_in,
     restore_references,
     split_into_blocks,
 )
 from app.domain.text_transforms import (
+    find_glossary_terms,
+    markdown_bold_to_wikitext,
     normalize_sara_am,
     replace_bullet_point,
     replace_image_description,
     replace_quote,
     replace_with_dictionary,
 )
-from app.domain.values import Dictionary, SectionType
+from app.domain.values import Dictionary, Glossary, SectionType
 
 logger = logging.getLogger(__name__)
+
+_TERM_HINT_HEADER = "คำศัพท์ที่ต้องใช้ในส่วนนี้ (แปลคำภาษาอังกฤษทางซ้ายเป็นคำไทยทางขวาทุกครั้งที่พบ):"
+
+
+def _article_note(thai_title: str, source_title: str, source_lang: str) -> str:
+    """Name the article, so every section is translated with the same subject in mind."""
+    return f"ชื่อบทความภาษาไทย: {thai_title} · บทความต้นฉบับ ({source_lang}): {source_title}"
+
+
+def _section_instruction(
+    system_instruction: str, article_note: str, terms: list[tuple[str, str]]
+) -> str:
+    """The system prompt plus the article note and the glossary terms this section uses."""
+    parts = [system_instruction, article_note]
+    if terms:
+        lines = "\n".join(f"- {english} → {thai}" for english, thai in terms)
+        parts.append(f"{_TERM_HINT_HEADER}\n{lines}")
+    return "\n\n".join(parts)
 
 
 def _utcnow_naive() -> datetime:
@@ -98,7 +119,6 @@ _PASSTHROUGH_TYPES: frozenset[SectionType] = frozenset(
         SectionType.GLOSSARY,
         SectionType.CATEGORY,
         SectionType.TEMPLATE,
-        SectionType.SECTION_HEADER,
     }
 )
 
@@ -153,6 +173,9 @@ class TranslateArticleUseCase:
 
         langlinks = await self.wikipedia.fetch_langlinks(cmd.title, self.target_lang)
         logger.info("found %d langlinks for %r", len(langlinks), cmd.title)
+        if cmd.source_title and cmd.source_lang_override:
+            langlinks = {**langlinks, cmd.source_lang_override: cmd.source_title}
+            logger.info("source named directly: %s:%s", cmd.source_lang_override, cmd.source_title)
 
         try:
             source_lang, source_score = await self._pick_source(cmd, langlinks)
@@ -218,8 +241,10 @@ class TranslateArticleUseCase:
         proposed = await self._translate_article(
             source_article=source_article,
             base_dictionary=dictionary,
+            glossary=glossary,
             source_lang=source_lang,
             system_instruction=system_instruction,
+            thai_title=cmd.title,
         )
 
         review_notes = summarize_diff(
@@ -280,22 +305,15 @@ class TranslateArticleUseCase:
         *,
         source_article: Article,
         base_dictionary: Dictionary,
+        glossary: Glossary,
         source_lang: str,
         system_instruction: str,
+        thai_title: str,
     ) -> str:
-        unknown_links = [w for w in source_article.wikilinks if w not in base_dictionary]
-        if unknown_links:
-            logger.info(
-                "translating %d unknown wikilinks via machine translator",
-                len(unknown_links),
-            )
-            translations = await self.machine.translate_batch(
-                unknown_links, source_lang, self.target_lang
-            )
-            base_dictionary = {
-                **base_dictionary,
-                **dict(zip(unknown_links, translations, strict=True)),
-            }
+        base_dictionary = await self._with_machine_link_titles(
+            source_article, base_dictionary, source_lang
+        )
+        note = _article_note(thai_title, str(source_article.title), source_lang)
 
         def lookup(text: str) -> str:
             return base_dictionary.get(text, text)
@@ -316,12 +334,41 @@ class TranslateArticleUseCase:
             elif section_type is SectionType.BULLET_POINT:
                 translated.append(replace_bullet_point(block, base_dictionary, lookup))
             else:
+                instruction = _section_instruction(
+                    system_instruction, note, find_glossary_terms(block, glossary)
+                )
                 with_dict = replace_with_dictionary(block, base_dictionary, lookup)
-                translated.append(await self.llm.translate_section(with_dict, system_instruction))
+                translated.append(await self._llm_block(index, block, with_dict, instruction))
 
-        joined = normalize_sara_am("\n\n".join(translated))
+        joined = markdown_bold_to_wikitext(normalize_sara_am("\n\n".join(translated)))
         logger.info("all sections translated; restoring %d refs", len(source_article.ref_map))
         return _restore_with_checks(joined, source_article.ref_map)
+
+    async def _llm_block(self, index: int, block: str, with_dict: str, instruction: str) -> str:
+        """Translate one block, keeping only the reference markers its source has."""
+        translated = await self.llm.translate_section(with_dict, instruction)
+        cleaned, extra = drop_foreign_markers(translated, block)
+        if extra:
+            logger.warning(
+                "block %d: dropped %d reference markers its source lacks (%s)",
+                index,
+                len(extra),
+                ", ".join(extra[:_MAX_LISTED_MARKERS]),
+            )
+        return cleaned
+
+    async def _with_machine_link_titles(
+        self, source_article: Article, base_dictionary: Dictionary, source_lang: str
+    ) -> Dictionary:
+        """Machine-translate link targets the dictionary does not cover yet."""
+        unknown_links = [w for w in source_article.wikilinks if w not in base_dictionary]
+        if not unknown_links:
+            return base_dictionary
+        logger.info("translating %d unknown wikilinks via machine translator", len(unknown_links))
+        translations = await self.machine.translate_batch(
+            unknown_links, source_lang, self.target_lang
+        )
+        return {**base_dictionary, **dict(zip(unknown_links, translations, strict=True))}
 
     async def _save_rejection(
         self,

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from app.domain.text_transforms import (
+    find_glossary_terms,
+    markdown_bold_to_wikitext,
     parse_glossary_lines,
     replace_bullet_point,
     replace_image_description,
@@ -118,3 +120,37 @@ def test_normalize_sara_am_joins_nikhahit_and_sara_aa() -> None:
 
     split = "สํานักงาน คำ"
     assert normalize_sara_am(split) == "สำนักงาน คำ"
+
+
+def test_find_glossary_terms_matches_case_insensitively_with_plurals() -> None:
+    glossary = {"public key": "กุญแจสาธารณะ", "private key": "กุญแจส่วนตัว", "hash": "ค่าแฮช"}
+    text = "A Public Key pairs with private keys."
+    assert find_glossary_terms(text, glossary) == [
+        ("public key", "กุญแจสาธารณะ"),
+        ("private key", "กุญแจส่วนตัว"),
+    ]
+
+
+def test_find_glossary_terms_needs_whole_words() -> None:
+    glossary = {"hash": "ค่าแฮช", "key": "กุญแจ"}
+    assert find_glossary_terms("The hashtag and keypad.", glossary) == []
+
+
+def test_find_glossary_terms_keeps_acronyms_case_sensitive() -> None:
+    glossary = {"PIN": "รหัสพิน"}
+    assert find_glossary_terms("Enter the PIN.", glossary) == [("PIN", "รหัสพิน")]
+    assert find_glossary_terms("A pin holds it.", glossary) == []
+
+
+def test_markdown_bold_becomes_wikitext_bold_including_at_line_start() -> None:
+    text = "**ลายมือชื่อดิจิทัล** คือ **แบบแผน** หนึ่ง"
+    assert markdown_bold_to_wikitext(text) == "'''ลายมือชื่อดิจิทัล''' คือ '''แบบแผน''' หนึ่ง"
+
+
+def test_nested_bullets_and_wikitext_bold_are_left_alone() -> None:
+    text = "\n".join(["* หนึ่ง", "** สอง", "*** สาม '''ตัวหนา'''"])
+    assert markdown_bold_to_wikitext(text) == text
+
+
+def test_bold_inside_a_nested_bullet_is_converted() -> None:
+    assert markdown_bold_to_wikitext("** รายการ **คำ**") == "** รายการ '''คำ'''"

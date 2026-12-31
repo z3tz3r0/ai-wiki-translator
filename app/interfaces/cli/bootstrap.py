@@ -12,6 +12,7 @@ context awareness matters.
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 
@@ -21,12 +22,18 @@ from app.application.use_cases.translate_article import TranslateArticleUseCase
 from app.infrastructure.file_glossary_repo import FileGlossaryRepository
 from app.infrastructure.file_prompt_repo import FilePromptRepository
 from app.infrastructure.gemini_genai import GeminiAssistantAdapter
-from app.infrastructure.gemini_key_pool import DEFAULT_GEMINI_MODEL, GeminiKeyPool
+from app.infrastructure.gemini_key_pool import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_MAX_RETRIES,
+    GeminiKeyPool,
+)
 from app.infrastructure.markdown_draft_storage import MarkdownDraftStorage
 from app.infrastructure.self_consistent_llm import SelfConsistentLLMTranslator
 from app.infrastructure.wikidata_http import WikidataHttpReader
 from app.infrastructure.wikimedia_mint import WikimediaMinTAdapter
 from app.infrastructure.wikipedia_http import DEFAULT_USER_AGENT, WikipediaHttpReader
+
+logger = logging.getLogger(__name__)
 
 
 def _read_gemini_keys() -> list[str]:
@@ -81,9 +88,20 @@ def build_translate_use_case(*, output_dir: Path | None = None) -> TranslateArti
         )
     gemini_model = os.environ.get("WIKI_TRANSLATOR_GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
     samples = int(os.environ.get("WIKI_TRANSLATOR_LLM_SAMPLES", "3"))
+    # Rounds of waiting when every key is resting or the model is overloaded (503).
+    retries = int(os.environ.get("WIKI_TRANSLATOR_GEMINI_RETRIES", str(DEFAULT_MAX_RETRIES)))
+    logger.info(
+        "gemini model=%s samples=%d retries=%d keys=%d",
+        gemini_model,
+        samples,
+        retries,
+        len(gemini_keys),
+    )
     # One pool per process · pass it to any other Gemini adapter wired here so
     # every caller sees the same key rests and drops.
-    pool = GeminiKeyPool(clients=[genai.Client(api_key=k) for k in gemini_keys])
+    pool = GeminiKeyPool(
+        clients=[genai.Client(api_key=k) for k in gemini_keys], max_retries=retries
+    )
     llm = SelfConsistentLLMTranslator(
         inner=GeminiAssistantAdapter(pool=pool, model=gemini_model),
         samples=samples,

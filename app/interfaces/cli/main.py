@@ -131,14 +131,23 @@ def translate(
             file_okay=False,
         ),
     ] = None,
+    source_title: Annotated[
+        str | None,
+        typer.Option(
+            "--source-title",
+            help="Source article title, for a new Thai article with no langlinks. "
+            "Needs --source-lang.",
+        ),
+    ] = None,
 ) -> None:
     """Translate one article and write a review-ready draft to disk."""
-    cmd = TranslateArticleCommand(
-        title=title,
-        source_lang_override=source_lang,
-        glossary_path=str(glossary) if glossary is not None else None,
-    )
     try:
+        cmd = TranslateArticleCommand(
+            title=title,
+            source_lang_override=source_lang,
+            glossary_path=str(glossary) if glossary is not None else None,
+            source_title=source_title,
+        )
         use_case = bootstrap.build_translate_use_case(output_dir=output_dir)
         draft = asyncio.run(use_case.execute(cmd))
     except Exception as exc:

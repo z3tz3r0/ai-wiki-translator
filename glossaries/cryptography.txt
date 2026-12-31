@@ -1,0 +1,46 @@
+# Cryptography terms for th.wiki translations, one "English term" then colon then "Thai term" per line
+# Picked 2026-11-10 for the English article Digital signature. Thai article titles win (readers
+# click through to them), then the form most th.wiki articles use. Comment lines carry no colon,
+# because the parser (app/domain/text_transforms.py parse_glossary_lines) reads any line with one.
+digital signature:ลายมือชื่อดิจิทัล
+electronic signature:ลายมือชื่ออิเล็กทรอนิกส์
+public key:กุญแจสาธารณะ
+private key:กุญแจส่วนตัว
+secret key:กุญแจลับ
+key pair:คู่กุญแจ
+key generation:การสร้างกุญแจ
+public-key cryptography:การเข้ารหัสแบบกุญแจอสมมาตร
+cryptography:วิทยาการรหัสลับ
+cryptographic hash function:ฟังก์ชันแฮชเข้ารหัส
+hash function:ฟังก์ชันแฮช
+hash value:ค่าแฮช
+encryption:การเข้ารหัส
+decryption:การถอดรหัส
+algorithm:ขั้นตอนวิธี
+public key infrastructure:โครงสร้างพื้นฐานกุญแจสาธารณะ
+certificate:ใบรับรอง
+smart card:สมาร์ตการ์ด
+hardware security module:โมดูลความปลอดภัยฮาร์ดแวร์
+forgery:การปลอมแปลง
+adversary:ผู้โจมตี
+trapdoor:ประตูกล
+chosen-message attack:การโจมตีแบบเลือกข้อความ
+integrity:ความถูกต้องของข้อมูล
+plaintext:ข้อความธรรมดา
+PIN:รหัสพิน
+email:อีเมล
+# OWNER decisions, approved 2026-11-10
+signature:ลายมือชื่อ
+sign:ลงลายมือชื่อ
+signing:การลงลายมือชื่อ
+signer:ผู้ลงลายมือชื่อ
+signature scheme:แบบแผนลายมือชื่อ
+non-repudiation:การห้ามปฏิเสธความรับผิดชอบ
+authentication:การยืนยันตัวตน
+certificate authority:ผู้ประกอบการรับรอง
+# OWNER decisions, approved 2026-11-10 at 03.03 (existential = มีจริง, after th.wiki ตัวบ่งปริมาณสำหรับตัวมีจริง)
+existential forgery:การปลอมแปลงแบบมีจริง
+personal identification number:รหัสพิน
+oracle machine:เครื่องออราเคิล
+negligible function:ฟังก์ชันที่ละเลยได้
+blind signature:ลายมือชื่อแบบปิดบัง

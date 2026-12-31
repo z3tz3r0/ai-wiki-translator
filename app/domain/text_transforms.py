@@ -49,6 +49,21 @@ def parse_glossary_lines(lines: list[str]) -> Glossary:
     return glossary
 
 
+def find_glossary_terms(text: str, glossary: Glossary) -> list[tuple[str, str]]:
+    """Glossary entries whose source term appears in ``text`` as a whole word.
+
+    Matching ignores case and allows a plural ``s``/``es``, except for all-caps
+    acronyms (``PIN``), which must match exactly. Order follows the glossary.
+    """
+    found: list[tuple[str, str]] = []
+    for term, translation in glossary.items():
+        flags = 0 if term.isupper() else re.IGNORECASE
+        pattern = r"(?<![\w-])" + re.escape(term) + r"(?:e?s)?(?![\w-])"
+        if re.search(pattern, text, flags):
+            found.append((term, translation))
+    return found
+
+
 def replace_with_dictionary(
     text: str,
     dictionary: Dictionary,
@@ -119,6 +134,24 @@ def replace_bullet_point(
 
 _SPLIT_SARA_AM = "\u0e4d\u0e32"  # nikhahit + sara aa
 _SARA_AM = "\u0e33"
+
+
+_LIST_PREFIX_RE = re.compile(r"^[*#:;]+\s")
+_MARKDOWN_BOLD_RE = re.compile(r"\*\*(?=[^\s*])(.+?)(?<=[^\s*])\*\*")
+
+
+def markdown_bold_to_wikitext(text: str) -> str:
+    """Turn Markdown ``**bold**`` from an LLM into wikitext ``'''bold'''``.
+
+    A leading list marker followed by a space (``** item``) is a nested bullet in
+    wikitext, so it is kept and only the rest of that line is converted.
+    """
+    lines = []
+    for line in text.split("\n"):
+        match = _LIST_PREFIX_RE.match(line)
+        head, body = (line[: match.end()], line[match.end() :]) if match else ("", line)
+        lines.append(head + _MARKDOWN_BOLD_RE.sub(r"'''\1'''", body))
+    return "\n".join(lines)
 
 
 def normalize_sara_am(text: str) -> str:

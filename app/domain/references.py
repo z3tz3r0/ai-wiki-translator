@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Mapping
 
 # Bug-fix vs legacy: legacy pattern `r"<!--[^>]*>"` closes on the first `>`
@@ -72,6 +73,28 @@ def restore_references(text: str, ref_map: Mapping[str, str]) -> str:
 def count_ref_markers(text: str) -> int:
     """How many reference markers are still in ``text`` (unrestored refs)."""
     return len(_REF_MARKER_RE.findall(text))
+
+
+def drop_foreign_markers(text: str, source: str) -> tuple[str, list[str]]:
+    """Remove markers a translation gained that its ``source`` block does not have.
+
+    A translated block may hold each marker at most as often as its source does. An LLM
+    sometimes copies a marker onto a heading or another paragraph, which would restore the
+    same citation many times. Extra copies are dropped, the first ones are kept. Returns the
+    cleaned text and the dropped markers in order.
+    """
+    allowed = Counter(ref_marker(int(m.group(1))) for m in _REF_MARKER_RE.finditer(source))
+    removed: list[str] = []
+
+    def _keep(match: re.Match[str]) -> str:
+        marker = ref_marker(int(match.group(1)))
+        if allowed[marker] > 0:
+            allowed[marker] -= 1
+            return match.group(0)
+        removed.append(marker)
+        return ""
+
+    return _REF_MARKER_RE.sub(_keep, text), removed
 
 
 def ref_markers_in(text: str) -> set[str]:

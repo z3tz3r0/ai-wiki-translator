@@ -66,6 +66,13 @@ class TranslateArticleCommand:
     source_lang_override: str | None = None
     glossary_path: str | None = None
     output_dir: Path | None = None
+    # Names the source article directly instead of following the target title's
+    # langlinks · needed for a new article, which has no langlinks yet.
+    source_title: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.source_title and not self.source_lang_override:
+            raise ValueError("source_title requires source_lang_override (--source-lang)")
 
 
 @dataclass(frozen=True)

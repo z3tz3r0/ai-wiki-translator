@@ -99,6 +99,33 @@ def test_translate_passes_source_lang_override(
     assert captured["cmd"].source_lang_override == "ja"
 
 
+def test_translate_passes_source_title(runner: CliRunner, monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, TranslateArticleCommand] = {}
+
+    class FakeUseCase:
+        async def execute(self, cmd: TranslateArticleCommand) -> Draft:
+            captured["cmd"] = cmd
+            return _passing_draft()
+
+    monkeypatch.setattr(cli_main.bootstrap, "build_translate_use_case", lambda **_: FakeUseCase())
+    result = runner.invoke(
+        cli_main.translate_app,
+        ["ลายมือชื่อดิจิทัล", "--source-lang", "en", "--source-title", "Digital signature"],
+    )
+    assert result.exit_code == 0, result.output
+    assert captured["cmd"].source_title == "Digital signature"
+    assert captured["cmd"].source_lang_override == "en"
+
+
+def test_translate_source_title_without_source_lang_fails(
+    runner: CliRunner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cli_main.bootstrap, "build_translate_use_case", lambda **_: None)
+    result = runner.invoke(cli_main.translate_app, ["X", "--source-title", "Digital signature"])
+    assert result.exit_code == 1
+    assert "source_lang" in result.output
+
+
 def test_translate_passes_glossary_path(
     runner: CliRunner, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

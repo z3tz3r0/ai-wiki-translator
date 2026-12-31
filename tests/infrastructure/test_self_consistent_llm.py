@@ -111,3 +111,32 @@ def test_pick_best_skips_empty_when_others_are_present() -> None:
     source = "[[REF_1]]"
     candidates = ["", "[[REF_1]] real translation"]
     assert pick_best(source, candidates) == "[[REF_1]] real translation"
+
+
+def test_pick_best_prefers_a_candidate_without_markdown_bold_or_em_dash() -> None:
+    source = "Text [[REF_1]]"
+    dirty_bold = "**ข้อความ** [[REF_1]]"
+    dirty_dash = "ข้อความ—ต่อ [[REF_1]]"
+    clean = "ข้อความต่อ [[REF_1]]"
+    assert pick_best(source, [dirty_bold, dirty_dash, clean]) == clean
+
+
+def test_pick_best_still_ranks_reference_fidelity_above_markup() -> None:
+    source = "Text [[REF_1]]"
+    dirty_with_ref = "**ข้อความ** [[REF_1]]"
+    clean_without_ref = "ข้อความ"
+    assert pick_best(source, [clean_without_ref, dirty_with_ref]) == dirty_with_ref
+
+
+def test_pick_best_prefers_the_exact_marker_set_over_an_equal_count() -> None:
+    source = "a [[REF_1]] b [[REF_2]]"
+    swapped = "ก [[REF_1]] ข [[REF_1]]"
+    exact = "ก [[REF_1]] ข [[REF_2]]"
+    assert pick_best(source, [swapped, exact]) == exact
+
+
+def test_pick_best_prefers_a_candidate_that_adds_no_heading() -> None:
+    source = "'''Replays.''' A signature [[REF_1]]"
+    promoted = "\n".join(["=== การเล่นซ้ำ ===", "ลายมือชื่อ [[REF_1]]"])
+    faithful = "'''การเล่นซ้ำ''' ลายมือชื่อ [[REF_1]]"
+    assert pick_best(source, [promoted, faithful]) == faithful

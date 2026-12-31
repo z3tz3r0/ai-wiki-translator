@@ -250,6 +250,38 @@ async def test_no_langlinks_rejects() -> None:
     assert any("langlink" in r.lower() for r in draft.validation.reasons)
 
 
+async def test_source_title_translates_a_new_article_without_langlinks() -> None:
+    # No Thai article and no langlinks: the owner names the English source directly.
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(articles={(EN_TITLE, "en"): _good_source_article()}),
+    )
+    draft = await uc.execute(
+        TranslateArticleCommand(title=TH_TITLE, source_lang_override="en", source_title=EN_TITLE),
+    )
+    assert draft.validation.passed is True
+    assert draft.source_lang == "en"
+    assert draft.wikitext
+
+
+async def test_source_title_wins_over_an_existing_langlink() -> None:
+    other = "Narcissism (disambiguation)"
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(other, "en"): _good_source_article(other)},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+    )
+    draft = await uc.execute(
+        TranslateArticleCommand(title=TH_TITLE, source_lang_override="en", source_title=other),
+    )
+    assert draft.validation.passed is True
+
+
+def test_source_title_requires_a_source_language() -> None:
+    with pytest.raises(ValueError, match="source_lang"):
+        TranslateArticleCommand(title=TH_TITLE, source_title=EN_TITLE)
+
+
 # --- translation paths ------------------------------------------------------
 
 
@@ -469,7 +501,9 @@ class MarkerMangler(CountingLLM):
         return (await super().translate_section(content, system_instruction)) + "[[REF_99]]"
 
 
-async def test_unrestored_reference_markers_are_logged(caplog: pytest.LogCaptureFixture) -> None:
+async def test_markers_the_source_never_had_are_dropped_and_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     src = _good_source_article()
     uc = _make_use_case(
         wikipedia=FakeWikipediaReader(
@@ -480,8 +514,8 @@ async def test_unrestored_reference_markers_are_logged(caplog: pytest.LogCapture
     )
     with caplog.at_level("WARNING"):
         draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
-    assert "[[REF_99]]" in draft.wikitext
-    assert any("reference markers were not restored" in r.message for r in caplog.records)
+    assert "REF_99" not in draft.wikitext
+    assert any("reference markers its source lacks" in r.message for r in caplog.records)
 
 
 class MarkerDropper(CountingLLM):
@@ -721,3 +755,90 @@ async def test_pre_source_rejection_uses_error_winning_signal() -> None:
     uc = _make_use_case(wikipedia=FakeWikipediaReader())
     draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
     assert draft.source_score.winning_signal == "error"
+
+
+async def test_glossary_terms_found_in_a_section_are_added_to_its_prompt() -> None:
+    llm = CountingLLM()
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): _good_source_article()},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=llm,
+        glossary_repo=FakeGlossaryRepo({"paragraph": "ย่อหน้า", "zebra": "ม้าลาย"}),
+    )
+    await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    hinted = [ins for content, ins in llm.calls if "paragraph" in content]
+    plain = [ins for content, ins in llm.calls if "paragraph" not in content]
+    assert hinted
+    assert all("paragraph" in ins and "ย่อหน้า" in ins for ins in hinted)
+    assert plain
+    assert all("คำศัพท์ที่ต้องใช้" not in ins for ins in plain)
+    assert not any("ม้าลาย" in ins for _, ins in llm.calls)
+
+
+async def test_section_headers_are_translated_by_the_llm() -> None:
+    llm = CountingLLM()
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): _good_source_article()},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=llm,
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert any(content == "== Introduction ==" for content, _ in llm.calls)
+    assert "[llm:== Introduction ==]" in draft.wikitext
+
+
+async def test_every_llm_prompt_names_the_thai_and_source_article() -> None:
+    llm = CountingLLM()
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): _good_source_article()},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=llm,
+    )
+    await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert llm.calls
+    assert all(TH_TITLE in ins and EN_TITLE in ins for _, ins in llm.calls)
+
+
+class _MarkdownLLM(CountingLLM):
+    async def translate_section(self, content: str, system_instruction: str) -> str:
+        self.calls.append((content, system_instruction))
+        return "**ตัวหนา** ข้อความ" if "paragraph" in content else content
+
+
+async def test_markdown_bold_from_the_llm_becomes_wikitext_bold() -> None:
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): _good_source_article()},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=_MarkdownLLM(),
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert "'''ตัวหนา''' ข้อความ" in draft.wikitext
+    assert "**" not in draft.wikitext
+
+
+class _MarkerAddingLLM(CountingLLM):
+    """Appends the first reference marker to every block, like Flash-Lite did on 2026-11-10."""
+
+    async def translate_section(self, content: str, system_instruction: str) -> str:
+        self.calls.append((content, system_instruction))
+        return f"{content} [[REF_1]]"
+
+
+async def test_markers_the_llm_adds_to_a_block_are_dropped_before_restoring() -> None:
+    uc = _make_use_case(
+        wikipedia=FakeWikipediaReader(
+            articles={(EN_TITLE, "en"): _good_source_article()},
+            langlinks={(TH_TITLE, "th"): {"en": EN_TITLE}},
+        ),
+        llm=_MarkerAddingLLM(),
+    )
+    draft = await uc.execute(TranslateArticleCommand(title=TH_TITLE))
+    assert draft.wikitext.count("<ref>r1</ref>") == 1
