@@ -13,6 +13,11 @@ already follows the guide), clear, and every fact verifiable from its reference.
 - Headings start at `==`, at most `=====`, never `=`. Do not skip a level (`==` then `====`).
   Headings are short and unique, do not repeat the article title, and hold no links, `<ref>`,
   images or questions.
+- Choose each heading from what featured and good articles use as a heading
+  (`หมวดหมู่:บทความคัดสรร`, `หมวดหมู่:บทความคุณภาพ`), not from how often the phrase occurs in
+  th.wiki text. Counted over all 434 of them (2026-12-31): Etymology is `ศัพทมูลวิทยา` (10, next
+  `นิรุกติศาสตร์` 6, `ที่มาของคำ` 0), Classification `การจำแนกประเภท`, Present day `ปัจจุบัน`
+  (owner's choice), Criticism `ข้อวิจารณ์` or `การวิพากษ์วิจารณ์`, a book list `บรรณานุกรม`.
 - Sections read best at 1 to 4 paragraphs.
 - End sections, in order: `ดูเพิ่ม`, `อ้างอิง`, `แหล่งข้อมูลอื่น` ("External links" is always
   `แหล่งข้อมูลอื่น`). External links never go in the prose.
@@ -73,7 +78,8 @@ already follows the guide), clear, and every fact verifiable from its reference.
   number in running Thai text. "billion" becomes พันล้าน, หมื่นล้าน or แสนล้าน.
 - Write `ที่ 1`, never `#1`.
 - Times `hh:mm น.`, or `hh:mm:ss` without น.
-- Avoid words that go stale (ปัจจุบัน, ล่าสุด): give the year ("ณ ค.ศ. 2025").
+- In sentences, avoid words that go stale (ปัจจุบัน, ล่าสุด): give the year ("ณ ค.ศ. 2025").
+  `ปัจจุบัน` as a section heading is fine.
 - Maintenance tags (`{{ต้องการอ้างอิง}}`, `{{ลิงก์เสีย}}`): `date=` is the month the tag
   reaches th.wiki, Thai month plus common-era year (`พฤศจิกายน 2026`). Never carry the English
   tag date over and never use พ.ศ. here. The template adds the hidden "Articles with invalid

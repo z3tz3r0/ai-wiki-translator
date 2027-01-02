@@ -18,6 +18,11 @@ page read only the diff link it prints, then update the rule here.
 | `references/style.md` | writing or reviewing Thai text: layout, transliteration, numbers, dates, punctuation, links |
 | `references/ai-signs.md` | reviewing: the AI-writing signs th.wiki patrollers look for |
 
+Wikipedia lookups (linked Thai title, existence, phrase counts, wikitext, preview of a local file)
+go through `python -X utf8 -I .claude/skills/thwiki-rules/scripts/wiki.py`. It spaces and caches
+requests across sessions, so give that command to every agent instead of letting agents call the
+API. Run it without arguments for usage.
+
 ## What AI may do
 
 - Translate, and copyedit the editor's own text. Nothing else: no AI-written new article
@@ -68,6 +73,8 @@ page read only the diff link it prints, then update the rule here.
 
 - Never write to Wikipedia. The owner presses publish.
 - Never cite Wikipedia, in any language, as a source. Carry the English article's citations
-  over as they are, and flag contentious claims for the owner to spot-check.
+  over, and flag contentious claims for the owner to spot-check. When you do open a source and
+  it does not match the English sentence, narrow the sentence, leave it out, or list it for the
+  owner. Never write the source's own facts into the article: that is new content, not translation.
 - Formal encyclopedic Thai. thai-humanizer's pattern lists apply, its personality section does
   not (it adds opinion, which breaks neutrality).

@@ -1,12 +1,13 @@
 ---
 name: thwiki-translate
-description: Bring an existing Thai Wikipedia article up to date or expand it from its English counterpart, using this repo's Gemini CLI for the translation and keeping the existing Thai text. Use for th.wiki suggested edits of type "update" or "expand", or when the owner names a Thai article to update from English. Also use when the owner asks to translate their own English draft (sandbox, user page or file) into Thai. Produces a merged wikitext draft and hands it to thwiki-review. Never edits Wikipedia.
+description: Bring an existing Thai Wikipedia article up to date or expand it from its English counterpart, using this repo's Gemini CLI or section-by-section agents for the translation and keeping the existing Thai text. Use for th.wiki suggested edits of type "update" or "expand", or when the owner names a Thai article to update from English, or to create a new Thai article from an English one. Also use when the owner asks to translate their own English draft (sandbox, user page or file) into Thai. Produces a merged wikitext draft and hands it to thwiki-review. Never edits Wikipedia.
 ---
 
 # thwiki-translate
 
 Load `thwiki-rules` first (`.claude/skills/thwiki-rules/SKILL.md`). This skill works inside
-those limits: Gemini translates, you plan and assemble, the owner reviews and publishes.
+those limits: Gemini or section agents translate, you plan and assemble, the owner reviews and
+publishes.
 
 ## Modes
 
@@ -15,6 +16,7 @@ those limits: Gemini translates, you plan and assemble, the owner reviews and pu
 | update | Thai article exists, English is newer (Growth task `update`) | supported |
 | expand | Thai article is a stub, English covers more (Growth task `expand`) | supported, same steps |
 | new | no Thai article yet | supported: add `--source-title "<English title>"` (needs `--source-lang`). The owner picks the Thai title (`references/content.md` Titles). There is no Thai text to keep, so step 5 is a section list and step 6 adds only Thai categories, hatnote checks and the link check. Offer a redirect for the other common Thai name |
+| section agents | the owner asks for agents per section, or the Gemini keys do not work and the owner agrees | supported: steps 1, 2, 4 and 5, then "Section agents" below instead of steps 3 and 6 |
 | own draft | the owner wrote an English draft (sandbox, user page or file), no English article needed | supported: follow "Own draft" below instead of the numbered steps |
 | Thai-only topic | no English article and no draft by the owner | not this skill |
 
@@ -88,6 +90,45 @@ Workdir: `~/Documents/wiki-translations/<YYYY-MM-DD>/<slug>/`, the folder the CL
 7. **Hand off** to `thwiki-review` with the merged file, the saved English wikitext, and the
    plan. Record the English revision id, the Thai revision id the merged file was built on, and
    the model version for `thwiki-publish-prep`.
+
+## Unsourced claims (all modes)
+
+Do not put new citation-needed tags in a draft unless the owner asks for them. List each claim
+with no source in the chat, with a keep or cut suggestion and the reason. Carry over a tag the
+English article has only when the owner keeps the claim.
+
+## Section agents
+
+The owner's method. Each step writes a file in the workdir that the next one reads.
+
+- Every agent prompt sets a tool-call limit (25 was enough for translators, editors and a
+  recheck), allows one attempt per address, bans sleeping, and says to save partial results
+  early. Running workflow agents take no messages, and stopping one loses its unsaved work.
+- Do not hold finished work for the slowest agent. Draft the headings while the source checks
+  run and show them with the decisions so far. Translate each section as soon as its own sources
+  are checked and the owner has approved the headings.
+
+1. **Terms first.** Settle the Thai terms and name spellings before anyone translates: existing
+   th.wiki titles, then the Royal Society and Thai specialist sources, then th.wiki usage. Save
+   them as one term sheet with the evidence, and mark the ones with no Thai source.
+2. **Headings file.** The whole article skeleton with every heading translated (heading rule in
+   `references/style.md` of `thwiki-rules`), hatnotes, categories and end sections. Show the
+   headings to the owner before translating.
+3. **References.** Per section, open the English article's sources and check that they support the
+   sentence, because English articles carry wrong years, misquotations and misread sources. A
+   second agent reopens what the first one found. Mark a source seen only in search snippets,
+   give no page number nobody saw, and list it for the owner to borrow. Keep the definitions in
+   `work/th/*.refs.wikitext` and cite by name, so the prose stays readable.
+4. **Per section**: one translator, then a separate Thai editor who reads the Thai before the
+   English. Each section has its own file, `work/th/<name>.wikitext`, so no two agents write to
+   the same one.
+5. **Assemble** (the script's docstring gives the skeleton markers):
+   `python -X utf8 -I .claude/skills/thwiki-translate/scripts/assemble_sections.py <workdir>/work <workdir>/<slug>.merged.wikitext`
+   It writes nothing when a section or reference is missing, and needs `--force` to replace a
+   file. Use `--force` only before the owner has opened the draft. Edit once for consistency
+   across sections, then hand off to `thwiki-review` with the model that translated.
+
+Report the English errors found and what the Thai does about each one.
 
 ## Own draft
 

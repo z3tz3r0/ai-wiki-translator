@@ -24,6 +24,21 @@ publishing. The Vite + Solid scaffold under `frontend/` is dormant.
   [Google AI Studio](https://aistudio.google.com/app/apikey). Multi-key
   rotation is built in. Free-tier quota is per Google Cloud project, so
   each extra key adds capacity only when it comes from its own project.
+* [Zed](https://zed.dev) with the
+  [Wikitext extension](https://github.com/Benjamin-Davies/zed-wikitext) for
+  reviewing and editing drafts with syntax highlighting. Install it from
+  Zed's Extensions page (`Ctrl+Shift+X`, search for `Wikitext`). Paragraphs
+  are single long lines, so turn on soft wrap in the Zed settings:
+
+  ```json
+  "languages": {
+    "Wikitext": { "soft_wrap": "editor_width" }
+  }
+  ```
+
+  Drafts made with the Claude skills are reviewed directly in
+  `<slug>.merged.wikitext`. The skills do not write a Markdown copy for
+  review. Open questions go in the chat, with line numbers.
 
 No Google Cloud project, no service account, no billing. Term-level machine
 translation goes through [Wikimedia MinT](https://translate.wmcloud.org)

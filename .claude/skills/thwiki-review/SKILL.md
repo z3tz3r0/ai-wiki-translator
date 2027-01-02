@@ -29,6 +29,9 @@ Own draft mode has no plan and no CLI draft: the whole `<slug>.en.wikitext` and
    It reports markup balance, named refs used but never defined, em dashes, en dashes outside ranges,
    Markdown leftovers, untranslated English lines, phrases from `ai_signs_th.txt`, numbers
    lost in translation, and the reference counts on each side.
+   Then preview the merged file:
+   `python -X utf8 -I .claude/skills/thwiki-rules/scripts/wiki.py render <merged> "<Thai title>"`
+   It saves nothing and lists citation errors, red links and missing templates.
 
 3. **Independent review.** One reviewer, given only the pair files: no plan, no notes, no opinion
    of your own, so it is not anchored on how the draft was made.
@@ -54,15 +57,31 @@ Own draft mode has no plan and no CLI draft: the whole `<slug>.en.wikitext` and
    - mechanical fixes (markup, Markdown, curly quotes, era words, units) directly
    - reviewer MUST-FIX items when the fix is unambiguous
    - everything else goes to the packet
+   A fix may narrow a sentence, drop it, or move a reference to the clause it supports. It may not
+   add a name, date, example or explanation that the English does not have, even from the cited
+   source. Corrections of English errors are listed for the owner.
    Then re-run check 2 on the merged file. It must show balance ok, no undefined named refs,
    no Markdown, no STRONG hits, no em dashes, no en dashes outside ranges (rephrase those as
    `references/style.md` says: owner decision A keeps en dashes only in ranges and pairs).
 
-6. **Packet**: `<workdir>/<slug>.packet.md`, at most about 40 lines:
+6. **Additions audit**, after the last fix and never before it, because fixing is where added
+   facts get in. A fresh `wiki-reviewer` takes the final Thai one sentence at a time and names the
+   English sentence it comes from. Give it only the two texts and the list of corrections the
+   owner has seen. Any Thai claim with no English counterpart comes out. Run it again if that
+   changes more than wording.
+
+7. **Packet**: in the chat, at most about 40 lines. The owner reads and edits
+   `<slug>.merged.wikitext` in Zed, so do not write a Markdown packet or review copy:
    - header: Thai title, mode, English title and revision id, sections changed, BLP yes or no,
      owner connected to the subject yes or no
-   - **Decide**: items only the owner can settle (meaning doubts, terms, removed or contradicted
+   - **Decide**: at most five, the ones that change meaning or risk a revert. Settle smaller
+     wording yourself. Items only the owner can settle (meaning doubts, terms, removed or contradicted
      Thai sentences from the plan), each one line with the merged-file line number
    - **Applied**: one line per change made in step 5
    - **Checks**: the final check_wikitext summary lines
-   Show the packet. When the owner approves, hand off to `thwiki-publish-prep`.
+   When the owner approves, hand off to `thwiki-publish-prep`.
+
+8. **After the owner edits `<slug>.merged.wikitext`**, that file is the master copy. Back it up,
+   and never rebuild it from section files or an older draft. Diff it against the last draft, run
+   check 2, and report only real problems: a changed quotation, a claim now stronger than its
+   source, broken markup. Leave the wording alone, and change the file only when the owner agrees.

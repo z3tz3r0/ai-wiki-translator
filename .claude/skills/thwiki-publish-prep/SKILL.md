@@ -21,14 +21,16 @@ Fill in, keep it under one line, never vague (วิธีใช้:ความ
 
 | Edit | Summary |
 |---|---|
-| whole article translated | `การแก้ไขนี้เป็นการแปลบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ Gemini ({MODEL}) และ MinT ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
-| some sections translated (update, expand) | `ปรับปรุงเนื้อหา โดยบางส่วนแปลจากบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ Gemini ({MODEL}) และ MinT ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
+| whole article translated | `การแก้ไขนี้เป็นการแปลบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ {TOOLS} ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
+| some sections translated (update, expand) | `ปรับปรุงเนื้อหา โดยบางส่วนแปลจากบทความวิกิพีเดียภาษาอังกฤษ [[:en:{EN}]] รุ่น {EN_REVID}; เครดิตดูที่หน้าประวัติ · ใช้ {TOOLS} ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
 | owner's own draft translated | `แปลจากร่างภาษาอังกฤษของผู้แก้ไขเอง (รุ่น {DRAFT_REVID} ของ [[{DRAFT_PAGE}]]) · ใช้ {MODEL} ช่วยแปล ตรวจทานโดยผู้แก้ไข` |
 
 Owner connected to the subject: add ` · ผู้แก้ไขมีส่วนเกี่ยวข้องกับหัวข้อนี้ (ผลประโยชน์ทับซ้อน)` to any row.
 
-`{MODEL}` is the model that translated: for the CLI the one it ran with
-(`gemini-flash-lite-latest` unless the owner pinned one), for an own draft the model that did it.
+`{TOOLS}` names what did the translating, and nothing that did not run. For the CLI:
+`Gemini ({MODEL}) และ MinT`, with the model it ran with (`gemini-flash-lite-latest` unless the
+owner pinned one). For section agents: the model alone, such as `Claude Opus 5.6`. `{MODEL}` in an
+own draft is the model that translated it.
 The first row is the wording วิกิพีเดีย:การแปลภาษา recommends, plus the revision id and the
 LLM disclosure วิกิพีเดีย:แบบจำลองภาษาขนาดใหญ่ asks for ("ควรระบุ").
 
@@ -64,12 +66,15 @@ do not stage the edit and do not quietly drop it.
 
 ## 3. After the owner publishes
 
-- Get the new Thai revision id (API `prop=revisions` on the title).
+- Get the new Thai revision id (API `prop=revisions` on the title, with the comment and content).
+  Compare the live text and summary with what was staged. If the summary no longer names the LLM,
+  say so once and suggest naming it in the next edit's summary: a saved summary cannot be changed.
 - Offer the talk-page notice (same staging steps, prepend to `พูดคุย:<Thai title>`):
   `{{หน้าที่ถูกแปล|en|{EN}|version={EN_REVID}|insertversion={TH_REVID}}}`, add `|partial=yes`
   for an update or expand. Summary: `เพิ่มแม่แบบหน้าที่ถูกแปล`.
-- New article only (future mode): link the Wikidata item to the new Thai page, using the
-  Wikidata MCP to find the item and the owner's Chrome to add the sitelink.
+- New article only: offer the redirects the owner approved (same staging steps), and link the
+  Wikidata item to the new Thai page, using the Wikidata MCP to find the item and the owner's
+  Chrome to add the sitelink.
 - Append one line to `~/Documents/wiki-translations/ledger.tsv` (create with a header if absent):
   `date	thai_title	mode	en_title	en_revid	th_revid	model`. A later skill learns from the
   edits other people make to these articles.
