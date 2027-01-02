@@ -40,3 +40,8 @@ def pairer() -> ModuleType:
 @pytest.fixture(scope="session")
 def assembler() -> ModuleType:
     return _load("thwiki-translate/scripts/assemble_new.py")
+
+
+@pytest.fixture(scope="session")
+def section_assembler() -> ModuleType:
+    return _load("thwiki-translate/scripts/assemble_sections.py")
